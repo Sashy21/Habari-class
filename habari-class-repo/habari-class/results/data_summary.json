@@ -1,0 +1,91 @@
+{
+  "dropped_missing": {
+    "train": 0,
+    "validation": 0,
+    "test": 0
+  },
+  "dropped_duplicates": {
+    "train": 0,
+    "validation": 0,
+    "test": 0
+  },
+  "removed_for_leakage": {
+    "train": 0,
+    "validation": 0
+  },
+  "labels": [
+    "business",
+    "entertainment",
+    "health",
+    "politics",
+    "religion",
+    "sports",
+    "technology"
+  ],
+  "n_records": {
+    "train": 1657,
+    "validation": 237,
+    "test": 476
+  },
+  "class_counts": {
+    "train": {
+      "sports": 350,
+      "politics": 350,
+      "health": 349,
+      "business": 221,
+      "religion": 204,
+      "technology": 115,
+      "entertainment": 68
+    },
+    "validation": {
+      "politics": 50,
+      "sports": 50,
+      "health": 50,
+      "business": 31,
+      "religion": 29,
+      "technology": 17,
+      "entertainment": 10
+    },
+    "test": {
+      "health": 100,
+      "politics": 100,
+      "sports": 100,
+      "business": 64,
+      "religion": 59,
+      "technology": 33,
+      "entertainment": 20
+    }
+  },
+  "words_per_article": {
+    "train": {
+      "count": 1657.0,
+      "mean": 562.1,
+      "std": 365.1,
+      "min": 16.0,
+      "25%": 323.0,
+      "50%": 506.0,
+      "75%": 773.0,
+      "max": 3725.0
+    },
+    "validation": {
+      "count": 237.0,
+      "mean": 543.0,
+      "std": 358.4,
+      "min": 27.0,
+      "25%": 319.0,
+      "50%": 485.0,
+      "75%": 775.0,
+      "max": 1745.0
+    },
+    "test": {
+      "count": 476.0,
+      "mean": 552.8,
+      "std": 347.6,
+      "min": 25.0,
+      "25%": 314.0,
+      "50%": 505.5,
+      "75%": 789.5,
+      "max": 1871.0
+    }
+  }
+}

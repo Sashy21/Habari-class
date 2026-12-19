@@ -1,0 +1,9 @@
+{
+  "business": 0,
+  "entertainment": 1,
+  "health": 2,
+  "politics": 3,
+  "religion": 4,
+  "sports": 5,
+  "technology": 6
+}
