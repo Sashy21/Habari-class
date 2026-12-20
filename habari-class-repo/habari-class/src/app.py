@@ -21,24 +21,39 @@ EXAMPLES = [
     "Waumini wamekusanyika msikitini na kanisani kuombea amani wakati wa sikukuu.",
 ]
 
-if Path(MODEL).exists() or "/" in MODEL and not MODEL.startswith("/"):
+MAX_LEN = int(os.environ.get("HABARI_MAX_LEN", 512))   # must match finetune.py --max_len
+
+
+def _use_transformer(m: str) -> bool:
+    """Local model dir with a config, or an explicitly set Hub id (e.g. user/habari-class-afroxlmr)."""
+    return (Path(m) / "config.json").exists() or ("HABARI_MODEL" in os.environ and not Path(m).exists())
+
+
+if _use_transformer(MODEL):
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    DEV = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(MODEL)
-    model = AutoModelForSequenceClassification.from_pretrained(MODEL).eval()
+    model = AutoModelForSequenceClassification.from_pretrained(MODEL).eval().to(DEV)
     id2label = model.config.id2label
+    SOURCE = f"fine-tuned transformer ({MODEL})"
 
     def predict(text):
-        enc = tok(text, truncation=True, max_length=256, return_tensors="pt")
-        with torch.no_grad():
+        if not text or not text.strip():
+            return {}
+        enc = tok(text, truncation=True, max_length=MAX_LEN, return_tensors="pt").to(DEV)
+        with torch.inference_mode():
             p = torch.softmax(model(**enc).logits, -1)[0].tolist()
         return {id2label[i]: p[i] for i in range(len(p))}
 else:  # baseline fallback
+    SOURCE = "TF-IDF + Logistic Regression baseline (no fine-tuned model found)"
     import joblib
     from scipy.sparse import hstack
     b = joblib.load(ROOT / "models" / "tfidf_logreg.joblib")
 
     def predict(text):
+        if not text or not text.strip():
+            return {}
         X = hstack([b["word"].transform([text]), b["char"].transform([text])]).tocsr()
         p = b["clf"].predict_proba(X)[0]
         return {b["id2label"][i]: float(p[i]) for i in range(len(p))}
@@ -50,7 +65,8 @@ demo = gr.Interface(
     examples=EXAMPLES,
     title="Habari-Class: Kiswahili News Topic Classifier",
     description="Paste a Kiswahili headline or article. The model predicts its topic "
-                "(business, entertainment, health, politics, religion, sports, technology).",
+                "(business, entertainment, health, politics, religion, sports, technology).\n\n"
+                f"Model: {SOURCE}",
 )
 
 if __name__ == "__main__":

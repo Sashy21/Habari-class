@@ -18,7 +18,7 @@ import argparse
 import inspect
 import json
 import shutil
-from pathlib import Path
+import time
 
 import numpy as np
 import pandas as pd
@@ -27,8 +27,8 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.utils.class_weight import compute_class_weight
 from torch.utils.data import Dataset
 from transformers import (AutoModelForSequenceClassification, AutoTokenizer,
-                          DataCollatorWithPadding, Trainer, TrainingArguments,
-                          set_seed)
+                          DataCollatorWithPadding, EarlyStoppingCallback,
+                          Trainer, TrainingArguments, set_seed)
 
 from utils import ROOT, RES, load_splits, save_report
 
@@ -68,6 +68,8 @@ def make_args(**kw):
     params = inspect.signature(TrainingArguments.__init__).parameters
     key = "eval_strategy" if "eval_strategy" in params else "evaluation_strategy"
     kw[key] = "epoch"
+    if "warmup_ratio" not in params:   # transformers >=5: float warmup_steps in [0, 1) is a ratio
+        kw["warmup_steps"] = kw.pop("warmup_ratio")
     return TrainingArguments(**kw)
 
 
@@ -101,15 +103,25 @@ def main():
     ap.add_argument("--tag", default="afroxlmr")
     ap.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
     ap.add_argument("--lr", type=float, default=2e-5)
-    ap.add_argument("--epochs", type=int, default=5)
+    ap.add_argument("--epochs", type=int, default=10, help="max epochs (early stopping on validation macro-F1)")
+    ap.add_argument("--patience", type=int, default=3, help="early-stopping patience in epochs (0 = off)")
     ap.add_argument("--bs", type=int, default=16)
-    ap.add_argument("--max_len", type=int, default=256)
+    ap.add_argument("--grad_accum", type=int, default=1, help="gradient accumulation steps (use bs 8 + 2 if OOM)")
+    ap.add_argument("--max_len", type=int, default=512,
+                    help="articles average ~560 words, so 512 tokens keeps far more context than 256")
+    ap.add_argument("--limit", type=int, default=0, help="debug: use only N train/val/test rows (smoke test)")
     ap.add_argument("--weight_decay", type=float, default=0.01)
     ap.add_argument("--class_weights", action="store_true", help="use class-weighted cross-entropy")
     ap.add_argument("--save_best", action="store_true", help="save best-seed model to models/habari-class-<tag>/")
     a = ap.parse_args()
 
     train, val, test, label2id, id2label = load_splits()
+    if a.limit:
+        train, val, test = (d.sample(min(a.limit, len(d)), random_state=0).reset_index(drop=True)
+                            for d in (train, val, test))
+    cuda = torch.cuda.is_available()
+    bf16 = cuda and torch.cuda.is_bf16_supported()      # Ampere+ (A100/L4); T4 falls back to fp16
+    print(f"device={'cuda:' + torch.cuda.get_device_name(0) if cuda else 'cpu'} bf16={bf16} fp16={cuda and not bf16}")
     tok = AutoTokenizer.from_pretrained(a.model_name)
     ds = {n: TextDS(d, tok, a.max_len) for n, d in [("train", train), ("val", val), ("test", test)]}
     weights = None
@@ -124,15 +136,20 @@ def main():
 
     for seed in a.seeds:
         set_seed(seed)
+        t0 = time.time()
         model = AutoModelForSequenceClassification.from_pretrained(
             a.model_name, num_labels=len(label2id), id2label=id2label, label2id=label2id)
         args = make_args(output_dir=str(tmp), learning_rate=a.lr, num_train_epochs=a.epochs,
                          per_device_train_batch_size=a.bs, per_device_eval_batch_size=32,
+                         gradient_accumulation_steps=a.grad_accum,
                          weight_decay=a.weight_decay, warmup_ratio=0.1, lr_scheduler_type="linear",
                          save_strategy="epoch", save_total_limit=1, load_best_model_at_end=True,
                          metric_for_best_model="macro_f1", greater_is_better=True,
-                         fp16=torch.cuda.is_available(), seed=seed, report_to="none", logging_steps=20)
+                         bf16=bf16, fp16=cuda and not bf16, seed=seed, data_seed=seed,
+                         report_to="none", logging_steps=20)
         trainer = make_trainer(WeightedTrainer if weights is not None else Trainer, model, args, ds["train"], ds["val"], tok)
+        if a.patience:
+            trainer.add_callback(EarlyStoppingCallback(early_stopping_patience=a.patience))
         if weights is not None:
             trainer.weights = weights
         trainer.train()
@@ -140,6 +157,10 @@ def main():
         pred = trainer.predict(ds["test"]).predictions.argmax(-1)
         y = test.label_id.values
         m = {"seed": seed, "val_macro_f1": float(val_m["eval_macro_f1"]),
+             "best_epoch": float(trainer.state.epoch if trainer.state.best_model_checkpoint is None else
+                                 next((h["epoch"] for h in trainer.state.log_history
+                                       if h.get("eval_macro_f1") == trainer.state.best_metric), trainer.state.epoch)),
+             "train_minutes": round((time.time() - t0) / 60, 2),
              "test_accuracy": float(accuracy_score(y, pred)),
              "test_macro_f1": float(f1_score(y, pred, average="macro")),
              "test_weighted_f1": float(f1_score(y, pred, average="weighted"))}
@@ -158,7 +179,7 @@ def main():
 
     shutil.rmtree(tmp, ignore_errors=True)
     df = pd.DataFrame(per_seed)
-    agg = {c: {"mean": float(df[c].mean()), "std": float(df[c].std(ddof=0))}
+    agg = {c: {"mean": float(df[c].mean()), "std": float(df[c].std(ddof=1)) if len(df) > 1 else 0.0}
            for c in df.columns if c != "seed"}
     (RES / f"seeds_{a.tag}.json").write_text(json.dumps({"config": vars(a), "per_seed": per_seed, "aggregate": agg}, indent=2))
     print(json.dumps(agg, indent=2))

@@ -1,0 +1,2 @@
+model,accuracy,accuracy_sd,macro_f1,macro_f1_sd,weighted_f1,weighted_f1_sd,n_seeds,selected_macro_f1_ci95,p_vs_baseline
+tfidf_logreg,0.8256,0.0,0.7851,0.0,0.8257,0.0,1,"[0.7370, 0.8264]",

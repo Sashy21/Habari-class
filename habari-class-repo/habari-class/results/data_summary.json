@@ -23,15 +23,15 @@
     "technology"
   ],
   "n_records": {
-    "train": 1657,
+    "train": 1658,
     "validation": 237,
     "test": 476
   },
   "class_counts": {
     "train": {
       "sports": 350,
+      "health": 350,
       "politics": 350,
-      "health": 349,
       "business": 221,
       "religion": 204,
       "technology": 115,
@@ -58,12 +58,12 @@
   },
   "words_per_article": {
     "train": {
-      "count": 1657.0,
+      "count": 1658.0,
       "mean": 562.1,
-      "std": 365.1,
+      "std": 365.0,
       "min": 16.0,
       "25%": 323.0,
-      "50%": 506.0,
+      "50%": 505.0,
       "75%": 773.0,
       "max": 3725.0
     },
@@ -75,7 +75,7 @@
       "25%": 319.0,
       "50%": 485.0,
       "75%": 775.0,
-      "max": 1745.0
+      "max": 1744.0
     },
     "test": {
       "count": 476.0,

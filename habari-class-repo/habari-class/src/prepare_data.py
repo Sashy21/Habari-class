@@ -34,12 +34,14 @@ def download():
 URL_RE = re.compile(r"https?://\S+|www\.\S+")
 TAG_RE = re.compile(r"<[^>]+>")
 CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+ESC_NL_RE = re.compile(r"\\[nrt]")  # literal "\n" sequences left by the scraper
 
 
 def clean_text(s: str) -> str:
     s = unicodedata.normalize("NFKC", str(s))
     s = TAG_RE.sub(" ", s)
     s = URL_RE.sub(" ", s)
+    s = ESC_NL_RE.sub(" ", s)
     s = CTRL_RE.sub(" ", s)
     return re.sub(r"\s+", " ", s).strip()
 
@@ -51,8 +53,10 @@ def main():
 
     frames, summary = {}, {"dropped_missing": {}, "dropped_duplicates": {}}
     for name, f in SPLITS.items():
-        df = pd.read_csv(RAW / f"swa_{f}.tsv", sep="\t", quoting=3, dtype=str,
-                         on_bad_lines="skip", engine="python")
+        # The TSVs use standard CSV quoting (quoted fields may contain tabs and "" escapes);
+        # QUOTE_NONE would split one train article into 11 columns and keep stray quote marks.
+        df = pd.read_csv(RAW / f"swa_{f}.tsv", sep="\t", dtype=str, keep_default_na=False,
+                         na_values=[""], on_bad_lines="error")
         assert {"category", "headline", "text"} <= set(df.columns), df.columns
         n0 = len(df)
         df = df.dropna(subset=["category", "text"]).copy()
@@ -67,12 +71,12 @@ def main():
         df["hash"] = df["headline_text"].map(lambda t: hashlib.md5(t.encode()).hexdigest())
         frames[name] = df.reset_index(drop=True)
 
-    # leakage check: remove from train/validation any article found in test (and train from val)
-    test_h = set(frames["test"]["hash"])
-    val_h = set(frames["validation"]["hash"])
+    # leakage check: remove from train/validation any article found in test (and train from val),
+    # matching on identical cleaned text OR identical source URL
+    keys = {n: set(frames[n]["hash"]) | set(frames[n]["url"].dropna()) for n in ("validation", "test")}
     leaks = {}
-    for name, other in [("train", test_h | val_h), ("validation", test_h)]:
-        mask = frames[name]["hash"].isin(other)
+    for name, other in [("train", keys["test"] | keys["validation"]), ("validation", keys["test"])]:
+        mask = frames[name]["hash"].isin(other) | frames[name]["url"].isin(other)
         leaks[name] = int(mask.sum())
         frames[name] = frames[name][~mask].reset_index(drop=True)
     summary["removed_for_leakage"] = leaks

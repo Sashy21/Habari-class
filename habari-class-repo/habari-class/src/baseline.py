@@ -3,12 +3,21 @@
 Usage:  python src/baseline.py
 """
 import joblib
-import numpy as np
+import pandas as pd
 from scipy.sparse import hstack
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import f1_score
 
-from utils import ROOT, load_splits, save_report
+from utils import RES, ROOT, load_splits, save_report
+
+
+def logreg(c):
+    """LogisticRegression with inverse regularisation strength c (sklearn >=1.10 uses alpha = 1/C)."""
+    kw = dict(max_iter=3000, class_weight="balanced")
+    if "alpha" in LogisticRegression().get_params():
+        return LogisticRegression(alpha=1.0 / c, **kw)
+    return LogisticRegression(C=c, **kw)
 
 
 def main():
@@ -20,18 +29,18 @@ def main():
 
     # tune C on the validation split only
     best_c, best_f1 = None, -1
-    from sklearn.metrics import f1_score
-    for c in (1, 3, 10, 30, 100):
-        clf = LogisticRegression(C=c, max_iter=2000, class_weight="balanced")
-        clf.fit(Xtr, tr.label_id)
+    for c in (1, 3, 10, 30, 100, 300, 1000):
+        clf = logreg(c).fit(Xtr, tr.label_id)
         f1 = f1_score(va.label_id, clf.predict(tf(va)), average="macro")
         print(f"C={c}: validation macro-F1={f1:.4f}")
         if f1 > best_f1:
             best_c, best_f1 = c, f1
     print("Best C:", best_c)
-    clf = LogisticRegression(C=best_c, max_iter=2000, class_weight="balanced").fit(Xtr, tr.label_id)
+    clf = logreg(best_c).fit(Xtr, tr.label_id)
     pred = clf.predict(tf(te))
     save_report("tfidf_logreg", te.label_id.values, pred, id2label)
+    pd.DataFrame({"text": te.headline_text, "true": te.label, "pred": [id2label[i] for i in pred]}
+                 ).to_csv(RES / "test_predictions_tfidf_logreg.csv", index=False)
     (ROOT / "models").mkdir(exist_ok=True)
     joblib.dump({"word": word, "char": char, "clf": clf, "id2label": id2label}, ROOT / "models" / "tfidf_logreg.joblib")
 
