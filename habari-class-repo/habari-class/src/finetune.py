@@ -68,6 +68,8 @@ def make_args(**kw):
     params = inspect.signature(TrainingArguments.__init__).parameters
     key = "eval_strategy" if "eval_strategy" in params else "evaluation_strategy"
     kw[key] = "epoch"
+    if "save_only_model" in params:    # skip optimizer state in checkpoints: ~1.1 GB instead of ~3.3 GB/epoch
+        kw["save_only_model"] = True
     if "warmup_ratio" not in params:   # transformers >=5: float warmup_steps in [0, 1) is a ratio
         kw["warmup_steps"] = kw.pop("warmup_ratio")
     return TrainingArguments(**kw)
@@ -120,7 +122,9 @@ def main():
         train, val, test = (d.sample(min(a.limit, len(d)), random_state=0).reset_index(drop=True)
                             for d in (train, val, test))
     cuda = torch.cuda.is_available()
-    bf16 = cuda and torch.cuda.is_bf16_supported()      # Ampere+ (A100/L4); T4 falls back to fp16
+    # native bf16 needs compute capability >= 8.0 (A100/L4). is_bf16_supported() also returns True on a
+    # T4 (7.5), where bf16 is emulated and ~2x slower than fp16, so check the capability directly.
+    bf16 = cuda and torch.cuda.get_device_capability(0)[0] >= 8
     print(f"device={'cuda:' + torch.cuda.get_device_name(0) if cuda else 'cpu'} bf16={bf16} fp16={cuda and not bf16}")
     tok = AutoTokenizer.from_pretrained(a.model_name)
     ds = {n: TextDS(d, tok, a.max_len) for n, d in [("train", train), ("val", val), ("test", test)]}
