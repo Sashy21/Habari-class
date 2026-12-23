@@ -1,7 +1,7 @@
 # Habari-Class: Kiswahili News Topic Classification
 
 NLP Mini Project 2026 · MSc Information Technology, Strathmore University
-Group: _[Member 1] · [Member 2] · [Member 3]_
+Group: _Mongare · Gitonga · Odoyo_
 
 Fine-tunes an African-language pre-trained transformer (**AfroXLMR-base**) to classify Kiswahili news into
 seven topics: *business, entertainment, health, politics, religion, sports, technology*.
@@ -15,7 +15,7 @@ Kiswahili topic classifier and a demo application.
 
 ## Dataset
 **MasakhaNEWS, Kiswahili (`swa`)** — Adelani et al. (2023), https://github.com/masakhane-io/masakhane-news
-(also on the Hugging Face Hub as `masakhane/masakhanews`). Non-commercial research licence: check the dataset card.
+(also on the Hugging Face Hub as `masakhane/masakhanews`). 
 
 | Split | Articles | | Topic | Train | Val | Test |
 |---|---|---|---|---|---|---|
@@ -106,7 +106,6 @@ Test set (476 articles). Primary metric: **macro-F1**.
 ## Submitting the model
 `models/habari-class-afroxlmr/` is ~1 GB (>100 MB GitHub file limit). Either use **Git LFS**
 (`git lfs install && git lfs track "*.safetensors"`) or push the model to the Hugging Face Hub
-(see the last cell of the notebook) and paste the Hub link here: **[HF model link]**.
 
 ## Limitations
 Trained on formal news text (BBC Swahili / VOA Swahili style); may degrade on social media, code-switched (Sheng) or
