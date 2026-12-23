@@ -91,21 +91,45 @@ If you run out of GPU memory: `--bs 8 --grad_accum 2`. Quick CPU smoke test: `--
   (headline-only, first-50-words, short vs long articles → `results/robustness.json`).
 
 ## Results
-Test set (476 articles). Primary metric: **macro-F1**.
+Test set (476 articles), Colab Tesla T4 run, outputs saved in `notebooks/finetune_colab.ipynb`. Primary metric: **macro-F1**.
 
-| Model | Accuracy | Macro-F1 | Weighted-F1 | Source |
-|---|---|---|---|---|
-| TF-IDF + Logistic Regression (95 % CI macro-F1 0.737–0.826) | 0.8256 | 0.7851 | 0.8257 | `results/metrics_tfidf_logreg.json` |
-| XLM-RoBERTa-base (mean ± sd, 3 seeds) | _fill in after run_ | _…_ | _…_ | `results/seeds_xlmr.json` |
-| **AfroXLMR-base (mean ± sd, 3 seeds)** | _fill in after run_ | _…_ | _…_ | `results/seeds_afroxlmr.json` |
+| Model | Accuracy | Macro-F1 | Weighted-F1 | 95 % CI macro-F1 (selected seed) | p vs baseline |
+|---|---|---|---|---|---|
+| TF-IDF + Logistic Regression | 0.8256 | 0.7851 | 0.8257 | 0.737–0.826 | – |
+| XLM-RoBERTa-base (mean ± sd, 3 seeds) | 0.8550 ± 0.0092 | 0.8106 ± 0.0115 | 0.8564 ± 0.0074 | 0.770–0.856 | 0.095 |
+| **AfroXLMR-base (mean ± sd, 3 seeds)** | **0.8768 ± 0.0074** | **0.8510 ± 0.0124** | **0.8774 ± 0.0071** | 0.799–0.881 | **0.006** |
 
-> The baseline row was produced by running `src/baseline.py`. Transformer rows must be filled in with the numbers
-> from your own GPU run (`python src/evaluate.py --compare` prints the table).
-> Per-class scores: `results/per_class_*.csv`; confusion matrices: `results/confusion_*.png`.
+**Key findings**
+* Fine-tuned **AfroXLMR beats the baseline by +6.6 macro-F1 points** (mean over seeds); the paired bootstrap test shows this
+  is significant (p = 0.006). XLM-R's +2.6 point gain is not significant at the 5 % level (p = 0.095).
+* The African-language-adapted model beats the general multilingual model of the same size (XLM-R) by +4.0 points on average,
+  with similar seed variance, showing the benefit of African-language adaptive pre-training.
+* Per-class F1 (AfroXLMR, selected seed): sports 0.975, religion 0.923, health 0.908, politics 0.863, business 0.762,
+  technology 0.762, entertainment 0.711. The weakest classes are the smallest ones (entertainment: 68 training articles).
+* Most common errors: politics ↔ business (15 of 59 errors) and technology → entertainment (4), which are genuinely overlapping topics.
+* Robustness (`results/robustness.json`): headline only 0.738, first 50 words 0.791, full text 0.843 macro-F1. The model uses
+  article body context, not just the headline. Short articles 0.860 vs long 0.808: content beyond 512 tokens is truncated.
 
-## Submitting the model
-`models/habari-class-afroxlmr/` is ~1 GB (>100 MB GitHub file limit). Either use **Git LFS**
-(`git lfs install && git lfs track "*.safetensors"`) or push the model to the Hugging Face Hub
+Files: `results/seeds_*.json` (per-seed scores), `results/metrics_*.json` (seed selected on validation), `results/per_class_*.csv`,
+`results/confusion_*.png`, `results/curves_afroxlmr.png`, `results/model_comparison.{csv,png}`, `results/significance.json`,
+`results/robustness.json`, `results/error_top_confusions_afroxlmr.csv`.
+
+> **Provenance.** The transformer result files were restored from the printed output of that Colab run (the notebook
+> keeps the full logs). Per-class CSVs are computed from the confusion matrices and reproduce the logged accuracy and
+> macro/weighted-F1 exactly. Not restored: per-article transformer test predictions and the full per-article error list;
+> re-running the notebook regenerates them. The curve plot shows one extra point at the last epoch (the final evaluation
+> of the reloaded best checkpoint); `finetune.py` now omits it.
+
+## Trained model
+The fine-tuned model (`models/habari-class-afroxlmr/`, ~1.1 GB) is larger than GitHub's 100 MB file limit, so it is not
+stored in this repository. **Download:** [link to be added]. To regenerate it, run the Colab notebook (about 30 min on a
+free T4 for 3 seeds); `finetune.py --save_best` writes it to `models/habari-class-afroxlmr/`. Load it with:
+```python
+from transformers import pipeline
+clf = pipeline("text-classification", model="models/habari-class-afroxlmr", truncation=True, max_length=512)
+clf("Wizara ya Afya imetoa tahadhari kuhusu ongezeko la visa vya malaria.")   # -> health
+```
+The TF-IDF baseline model (`models/tfidf_logreg.joblib`) is included, and `src/app.py` falls back to it automatically.
 
 ## Limitations
 Trained on formal news text (BBC Swahili / VOA Swahili style); may degrade on social media, code-switched (Sheng) or

@@ -1,0 +1,77 @@
+{
+  "source": "Restored from the printed output of the Colab run (Tesla T4) saved in notebooks/finetune_colab.ipynb",
+  "config": {
+    "model_name": "xlm-roberta-base",
+    "tag": "xlmr",
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "lr": 2e-05,
+    "epochs": 10,
+    "patience": 3,
+    "bs": 16,
+    "grad_accum": 1,
+    "max_len": 512,
+    "limit": 0,
+    "weight_decay": 0.01,
+    "class_weights": false,
+    "save_best": false
+  },
+  "per_seed": [
+    {
+      "seed": 42,
+      "val_macro_f1": 0.8491167583909519,
+      "best_epoch": 4.0,
+      "train_minutes": 8.14,
+      "test_accuracy": 0.8592436974789915,
+      "test_macro_f1": 0.8183017229867452,
+      "test_weighted_f1": 0.859492981118038
+    },
+    {
+      "seed": 43,
+      "val_macro_f1": 0.8647118156372697,
+      "best_epoch": 5.0,
+      "train_minutes": 9.0,
+      "test_accuracy": 0.8613445378151261,
+      "test_macro_f1": 0.8160418946666896,
+      "test_weighted_f1": 0.861833499648207
+    },
+    {
+      "seed": 44,
+      "val_macro_f1": 0.8442046514397143,
+      "best_epoch": 4.0,
+      "train_minutes": 10.06,
+      "test_accuracy": 0.8445378151260504,
+      "test_macro_f1": 0.7973845122643378,
+      "test_weighted_f1": 0.8479321547314289
+    }
+  ],
+  "aggregate": {
+    "val_macro_f1": {
+      "mean": 0.8526777418226453,
+      "std": 0.010707305828590618
+    },
+    "best_epoch": {
+      "mean": 4.333333333333333,
+      "std": 0.5773502691896257
+    },
+    "train_minutes": {
+      "mean": 9.066666666666666,
+      "std": 0.9617345441094093
+    },
+    "test_accuracy": {
+      "mean": 0.8550420168067226,
+      "std": 0.00915735072172411
+    },
+    "test_macro_f1": {
+      "mean": 0.8105760433059243,
+      "std": 0.011479942265747002
+    },
+    "test_weighted_f1": {
+      "mean": 0.8564195451658912,
+      "std": 0.007442872700629021
+    }
+  }
+}

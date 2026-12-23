@@ -1,0 +1,11 @@
+true_label,predicted_label,count
+politics,business,9
+business,politics,6
+technology,entertainment,4
+business,health,4
+health,business,3
+religion,health,3
+sports,health,3
+business,entertainment,2
+entertainment,technology,2
+business,technology,2

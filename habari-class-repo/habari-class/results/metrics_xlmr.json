@@ -1,0 +1,7 @@
+{
+  "selected_seed": 43,
+  "selected_by": "validation macro-F1",
+  "accuracy": 0.8613445378151261,
+  "macro_f1": 0.8160418946666896,
+  "weighted_f1": 0.861833499648207
+}

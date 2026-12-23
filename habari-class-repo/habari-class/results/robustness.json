@@ -1,0 +1,8 @@
+{
+  "max_len": 512,
+  "headline_plus_text_macro_f1": 0.8433962243086688,
+  "headline_only_macro_f1": 0.7376135422996475,
+  "first_50_words_macro_f1": 0.7913464336986381,
+  "short_articles_macro_f1": 0.8595747264488801,
+  "long_articles_macro_f1": 0.8076672163226829
+}

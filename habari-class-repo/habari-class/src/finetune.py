@@ -87,6 +87,9 @@ def plot_curves(history, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    # keep only entries logged during training (drop the extra evaluate() call after it ends)
+    end = next((i for i, h in enumerate(history) if "train_runtime" in h), len(history))
+    history = history[:end]
     tl = [(h["epoch"], h["loss"]) for h in history if "loss" in h]
     vl = [(h["epoch"], h["eval_loss"]) for h in history if "eval_loss" in h]
     vf = [(h["epoch"], h["eval_macro_f1"]) for h in history if "eval_macro_f1" in h]

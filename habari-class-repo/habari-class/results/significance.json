@@ -1,9 +1,26 @@
 {
-  "tfidf_logreg": {
-    "selected_seed_macro_f1": 0.7850591885457153,
-    "macro_f1_ci95": [
-      0.737044765761828,
-      0.8264237083208603
-    ]
+  "source": "Restored from the printed output of the Colab run (Tesla T4) saved in notebooks/finetune_colab.ipynb",
+  "method": "2,000 paired bootstrap resamples of the 476-article test set; p = share of resamples where the model's macro-F1 is not higher than the baseline's",
+  "models": {
+    "tfidf_logreg": {
+      "selected_seed_macro_f1_ci95": [
+        0.737,
+        0.8264
+      ]
+    },
+    "afroxlmr": {
+      "selected_seed_macro_f1_ci95": [
+        0.799,
+        0.8805
+      ],
+      "p_value_vs_baseline": 0.006
+    },
+    "xlmr": {
+      "selected_seed_macro_f1_ci95": [
+        0.7696,
+        0.8557
+      ],
+      "p_value_vs_baseline": 0.0945
+    }
   }
 }
